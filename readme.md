@@ -62,5 +62,18 @@ print(out["sm"], out["tau"], out["flag"])
 `retrieve` returns a dict with `sm`, `tau`, `cost`, `tbh_fit`, `tbv_fit`, `flag` and `n_iter`. Its default upper
 SM bound is `sm_max=0.5`; SMAP uses porosity, so to match SMAP pass `sm_max=smap_io.porosity(bulk_density)`.
 
+## Related references
+
+- O'Neill, P., et al. (2021). SMAP Algorithm Theoretical Basis Document: Level 2 & 3 Soil Moisture (Passive) Data
+  Products, Revision G. JPL D-66480.
+- Piepmeier, J., et al. (2021). SMAP Algorithm Theoretical Basis Document: L1B Radiometer Data Product (L1B_TB), Rev. D.
+- Vergopolan, N., et al. (2020). Combining hyper-resolution land surface modeling with SMAP brightness temperatures to
+  obtain 30-m soil moisture estimates. *Remote Sensing of Environment*, 242, 111740.
+  https://doi.org/10.1016/j.rse.2020.111740
+- Vergopolan, N., et al. (2021). SMAP-HydroBlocks, a 30-m satellite-based soil moisture dataset for the conterminous
+  US. *Scientific Data*, 8, 264. https://doi.org/10.1038/s41597-021-01050-2
+- Vergopolan, N., et al. (2022). High-resolution soil moisture data reveal complex multi-scale spatial variability
+  across the United States. *Geophysical Research Letters*, 49, e2022GL098586. https://doi.org/10.1029/2022GL098586
+
 > **Disclaimer:** this code may contain inaccuracies and has not been fully tested. Check the results before relying
 > on them.
