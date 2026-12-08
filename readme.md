@@ -34,13 +34,14 @@ Port of the developers' MATLAB code in `_matlab/`.
 No MATLAB retrieval code was available. The cost function and prior follow Chaubell et al. (2022) and the SMAP
 L2/L3 passive ATBD (Rev. G).
 
-- Cost, minimized over soil moisture $m_v$ and $\tau$:
+The cost, minimized over soil moisture $m_v$ and $\tau$, is
 
-  ```math
-  F = \left(T_{Bv}^{\mathrm{sim}} - T_{Bv}^{\mathrm{obs}}\right)^2 + \left(T_{Bh}^{\mathrm{sim}} - T_{Bh}^{\mathrm{obs}}\right)^2 + \lambda^2 \left(\tau - \tau^{*}\right)^2
-  ```
+$$
+F = \left(T_{Bv}^{\mathrm{sim}} - T_{Bv}^{\mathrm{obs}}\right)^2 + \left(T_{Bh}^{\mathrm{sim}} - T_{Bh}^{\mathrm{obs}}\right)^2 + \lambda^2 \left(\tau - \tau^{*}\right)^2
+$$
 
-  with $\lambda = 20$ and $\tau^{*}$ = `vegetation_opacity_scav`.
+with $\lambda = 20$ and $\tau^{*}$ = `vegetation_opacity_scav`.
+
 - Bounds: $0.02 \le m_v \le \phi$ and $0 \le \tau \le 5$, with porosity $\phi = 1 - \rho_b / 2.65$ ($\rho_b$ = SMAP
   `bulk_density`, g cm⁻³). The $m_v$ bounds are taken from the SMAP product (0.02 is its `valid_min`; its DCA soil
   moisture never exceeds $\phi$), not from the papers.
