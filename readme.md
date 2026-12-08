@@ -1,6 +1,6 @@
 # SMAP R-DCA forward model and retrieval in Python
 
-A Python port of the SMAP regularized dual-channel algorithm (R-DCA). It has a tau-omega forward model for H and V
+A Python port of the SMAP regularized dual-channel algorithm (R-DCA). It has a $\tau\text{-}\omega$ forward model for H and V
 brightness temperature (Mironov dielectric, Fresnel reflectivity with roughness) and a vectorized
 Levenberg-Marquardt retrieval of soil moisture and slant vegetation optical depth (VOD) from the two channels.
 
@@ -24,9 +24,9 @@ _matlab/          the developers' MATLAB reference code and the Chaubell et al. 
 
 Port of the developers' MATLAB code in `_matlab/`.
 
-- tau-omega model with one temperature for soil and canopy (SMAP `surface_temperature`).
-- tau is the slant opacity, as in the SMAP `vegetation_opacity` fields: gamma = exp(-tau), no sec(theta).
-- Soil roughness: Q = 0.1771 h, N = 2 for H and V.
+- $\tau\text{-}\omega$ model with one temperature $T$ for soil and canopy (SMAP `surface_temperature`).
+- $\tau$ is the slant opacity, as in the SMAP `vegetation_opacity` fields: $\gamma = e^{-\tau}$, with no $\sec\theta$ factor.
+- Soil roughness: $Q = 0.1771\,h$ and $N = 2$ for H and V.
 - Mironov dielectric at 1.41 GHz. Clay is a fraction (0-1), as in the SMAP `clay_fraction` field.
 
 ## Retrieval
@@ -34,12 +34,18 @@ Port of the developers' MATLAB code in `_matlab/`.
 No MATLAB retrieval code was available. The cost function and prior follow Chaubell et al. (2022) and the SMAP
 L2/L3 passive ATBD (Rev. G).
 
-- Cost: F = (TBv_sim - TBv)^2 + (TBh_sim - TBh)^2 + lambda^2 (tau - tau*)^2, with lambda = 20 and
-  tau* = `vegetation_opacity_scav`.
-- Bounds: SM in [0.02, porosity], with porosity = 1 - bulk_density/2.65; tau in [0, 5]. The SM bounds are taken
-  from the SMAP product (0.02 is its `valid_min`; its DCA soil moisture never exceeds porosity), not from the papers.
-- Solver: Levenberg-Marquardt with an active set for the bounds, started from a scan over SM at tau = tau*.
-  The reference documents do not give SMAP's solver, start point or upper tau bound; these are choices made here.
+- Cost, minimized over soil moisture $m_v$ and $\tau$:
+
+  ```math
+  F = \left(T_{Bv}^{\mathrm{sim}} - T_{Bv}^{\mathrm{obs}}\right)^2 + \left(T_{Bh}^{\mathrm{sim}} - T_{Bh}^{\mathrm{obs}}\right)^2 + \lambda^2 \left(\tau - \tau^{*}\right)^2
+  ```
+
+  with $\lambda = 20$ and $\tau^{*}$ = `vegetation_opacity_scav`.
+- Bounds: $0.02 \le m_v \le \phi$ and $0 \le \tau \le 5$, with porosity $\phi = 1 - \rho_b / 2.65$ ($\rho_b$ = SMAP
+  `bulk_density`, g cm⁻³). The $m_v$ bounds are taken from the SMAP product (0.02 is its `valid_min`; its DCA soil
+  moisture never exceeds $\phi$), not from the papers.
+- Solver: Levenberg-Marquardt with an active set for the bounds, started from a scan over $m_v$ at $\tau = \tau^{*}$.
+  The reference documents do not give SMAP's solver, start point or upper $\tau$ bound; these are choices made here.
 
 The output flag bits (bounds hit, not converged, invalid input) are documented in `retrieval.py`.
 
