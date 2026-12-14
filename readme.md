@@ -69,6 +69,9 @@ print(out["sm"], out["tau"], out["flag"])
 `retrieve` returns a dict with `sm`, `tau`, `cost`, `tbh_fit`, `tbv_fit`, `flag` and `n_iter`. Its default upper
 SM bound is `sm_max=0.5`; SMAP uses porosity, so to match SMAP pass `sm_max=smap_io.porosity(bulk_density)`.
 
+## Warning:
+dielectic.py: It converts clay_fraction (0–1) into percent C = clay_fraction * 100. (Pitfall: if accidentally we pass HydroBlocks clay already in %, like 20, C becomes 2000%.)
+
 ## Related references
 
 - O'Neill, P., et al. (2021). SMAP Algorithm Theoretical Basis Document: Level 2 & 3 Soil Moisture (Passive) Data

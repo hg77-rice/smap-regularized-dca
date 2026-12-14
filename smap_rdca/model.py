@@ -27,7 +27,8 @@ NR = (2, 2)               # roughness exponent N for (H, V) (model_function.m; A
 def fresnel(eps, theta, derivative=False):
     """Complex Fresnel amplitude coefficients (rv, rh) of a smooth surface (``reflcoeff.m``).
 
-    ``theta`` in radians. With ``derivative``, also returns d(rv)/d(eps) and d(rh)/d(eps).
+    ``theta`` in radians. 
+    With ``derivative``, also returns d(rv)/d(eps) and d(rh)/d(eps).
     """
     c = np.cos(theta)
     sq = np.sqrt(eps - np.sin(theta) ** 2)
