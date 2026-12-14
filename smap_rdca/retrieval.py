@@ -1,11 +1,9 @@
 """Regularized Dual Channel Algorithm (R-DCA) retrieval of soil moisture and slant VOD.
 
 Minimizes, for each value (Chaubell et al. 2022, eq. 1; ATBD Rev G p.39):
-
     F(sm, tau) = (TBv_sim - TBv_obs)^2 + (TBh_sim - TBh_obs)^2 + lam^2 (tau - tau_star)^2
 
 Written as a nonlinear least-squares sum F = r^T r over the 3-component residual vector:
-
     r = [TBv_sim - TBv_obs,  TBh_sim - TBh_obs,  lam * (tau - tau_star)]
 
 with lam = 20 (K/neper) and tau_star the NDVI-climatology slant VOD (SMAP field
