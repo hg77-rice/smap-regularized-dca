@@ -1,50 +1,58 @@
 # smap-rdca
 
-Vectorized Python implementation of the SMAP Regularized Dual-Channel Algorithm (R-DCA) $\tau\text{-}\omega$ forward model and Levenberg–Marquardt retrieval for soil moisture and slant vegetation optical depth (VOD).
+`smap-rdca` provides a vectorized Python implementation of the SMAP Regularized Dual-Channel Algorithm (R-DCA). It includes both the L-band $\tau\text{-}\omega$ forward radiative transfer model for H and V brightness temperatures and a Levenberg–Marquardt solver that retrieves volumetric soil moisture and slant vegetation optical depth (VOD).
+
+The core package depends only on NumPy and does not tie you to SMAP HDF5 files or a 9-km grid. You can pass NumPy arrays at any spatial resolution—from 30-m hydrologic response units to regional rasters—or single scalar values, with all inputs broadcast together automatically.
 
 ![SMAP L-band tau-omega radiative transfer geometry](docs/img/tau_omega_geometry.jpg)
 
 ## Installation
 
+Install the NumPy-only core package from the repository root, or add optional SMAP file I/O if you plan to read `SPL3SMP_E` HDF5 products directly:
+
 ```bash
-pip install -e .                                # core (NumPy only)
-pip install -e ".[io]"                          # with optional SMAP netCDF4 reader
-pip install --no-build-isolation --no-deps -e . # offline HPC / existing conda env
+pip install -e .                                # core package (NumPy only)
+pip install -e ".[io]"                          # includes netCDF4 for reading SMAP files
+pip install --no-build-isolation --no-deps -e . # offline HPC or existing conda environment
 ```
 
-## Quick Usage
+## Quick Example
 
 ```python
-from smap_rdca import tb_hv, retrieve
+from smap_rdca import retrieve, tb_hv
 
-# Forward: soil moisture (m3/m3) + slant tau (nepers) -> TBh, TBv (K)
-tbh, tbv = tb_hv(sm=0.25, tau=0.12, temp=295.0, omega=0.05, h=0.13,
-                 clay_fraction=0.2, angle_deg=40.0)
+# Forward model: predict H and V brightness temperatures (K)
+tbh, tbv = tb_hv(
+    sm=0.25, tau=0.12, temp=295.0, omega=0.05, h=0.13,
+    clay_fraction=0.2, angle_deg=40.0,
+)
 
-# Inverse: arbitrary array shapes are broadcast together
-out = retrieve(tbh=[220.0, 250.0], tbv=[245.0, 265.0], temp=295.0, omega=0.05,
-               h=0.13, clay_fraction=0.2, angle_deg=40.0, tau_star=0.1)
+# Inverse retrieval: recover soil moisture and slant tau from observed TB
+out = retrieve(
+    tbh=[220.0, 250.0], tbv=[245.0, 265.0], temp=295.0, omega=0.05,
+    h=0.13, clay_fraction=0.2, angle_deg=40.0, tau_star=0.1,
+)
 print(out["sm"], out["tau"], out["flag"])
 ```
 
-Both `tb_hv` and `retrieve` are resolution-agnostic and accept arbitrary arrays (e.g., 30-m or 9-km) or scalars; `retrieve` returns a `dict` (`sm`, `tau`, `cost`, `tbh_fit`, `tbv_fit`, `flag`, `n_iter`).
+The retrieval returns a dictionary containing `sm`, `tau`, `cost`, `tbh_fit`, `tbv_fit`, `flag`, and `n_iter` in the broadcast shape of your inputs.
 
 ## Documentation
 
-- [Forward Model (`docs/forward.md`)](docs/forward.md) — Mironov permittivity, Fresnel + H–Q roughness, slant $\tau\text{-}\omega$ emission, and Jacobian
-- [Inverse Retrieval (`docs/inverse.md`)](docs/inverse.md) — R-DCA objective, active-set Levenberg–Marquardt, kink check, and flags
-- [Custom Inputs & API Reference (`docs/custom_data_and_api.md`)](docs/custom_data_and_api.md) — passing custom 30-m/HRU arrays, unit conversions, and API table
+- [Forward Model (`docs/forward.md`)](docs/forward.md) — Dielectric mixing, Fresnel reflection, H–Q roughness, slant $\tau\text{-}\omega$ emission, and analytical Jacobians.
+- [Inverse Retrieval (`docs/inverse.md`)](docs/inverse.md) — Regularized cost function, active-set Levenberg–Marquardt, Mironov-kink handling, and status flags.
+- [Custom Inputs & API Reference (`docs/custom_data_and_api.md`)](docs/custom_data_and_api.md) — Working with 30-m HRU or field grids, unit rules, and the public API.
 
-## Package Layout
+## Repository Layout
 
-- `smap_rdca/__init__.py` — public API, version, and flag constants
-- `smap_rdca/dielectric.py` — Mironov (2009) soil permittivity and `d(eps)/d(sm)`
-- `smap_rdca/model.py` — Fresnel reflectivity, H–Q roughness, $\tau\text{-}\omega$ emission, Jacobian, and `tau` helpers
-- `smap_rdca/retrieval.py` — vectorized R-DCA solver (`retrieve`) and SciPy reference (`retrieve_scipy`)
-- `smap_rdca/smap_io.py` — optional SMAP L3 (`SPL3SMP_E`) reader and `porosity()`
-- `examples/validate_smap_l3.py` — CLI validation against any SMAP `SPL3SMP_E` HDF5 file
+The library lives in `smap_rdca/`, cleanly split by physical stage: `dielectric.py` handles Mironov (2009) soil permittivity, `model.py` implements Fresnel reflectivity, H–Q roughness, and $\tau\text{-}\omega$ emission (plus VOD conversion helpers), `retrieval.py` provides the vectorized solver (`retrieve`) alongside a SciPy reference (`retrieve_scipy`), and `smap_io.py` adds optional `SPL3SMP_E` HDF5 reading and a `porosity()` helper. Public functions and flag constants are re-exported in `__init__.py`.
 
-Run tests: `python tests/test_smap_real.py` (real SMAP v6 fixture, NumPy only) and `python tests/test_retrieval_independent.py` (independent solver checks).
+For a quick sanity check on real data, run the standalone validation script against any SMAP `SPL3SMP_E` file (`examples/validate_smap_l3.py`), or run the test suites:
+
+```bash
+python tests/test_smap_real.py             # real SMAP v6 regression tests (NumPy only)
+python tests/test_retrieval_independent.py # analytical Jacobian, solver, and kink tests
+```
 
 ## References
 

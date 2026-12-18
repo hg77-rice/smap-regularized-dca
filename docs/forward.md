@@ -1,30 +1,32 @@
 # Forward Model (`tb_hv`)
 
-Computes 1.41 GHz horizontal and vertical brightness temperatures `(TB_H, TB_V)` from soil moisture `sm`, slant VOD `tau`, and surface/canopy properties (`smap_rdca/dielectric.py`, `smap_rdca/model.py`).
+The forward model simulates L-band (`1.41 GHz`) horizontal and vertical brightness temperatures from soil moisture, slant vegetation optical depth (VOD), and surface/canopy properties. It is implemented in `smap_rdca/dielectric.py` and `smap_rdca/model.py`.
 
 ![Forward tau-omega pipeline](img/forward_pipeline.jpg)
 
 ## 1. Mironov Soil Permittivity (`dielectric.py: mironov`)
 
-Maps `sm` and `clay_fraction` ($C = 100\,f_{\mathrm{clay}}$ in `%`) to complex relative permittivity $\varepsilon = (n_m + i\,k_m)^2$ using Mironov et al. (2009, Eqs. 17–25):
+Wet soil permittivity is governed mainly by how tightly water molecules are bound to mineral surfaces. Given volumetric soil moisture `sm` and `clay_fraction` ($C = 100\,f_{\mathrm{clay}}$ in percent), `mironov()` evaluates the empirical regressions of Mironov et al. (2009, Eqs. 17–25) to compute complex relative permittivity $\varepsilon = (n_m + i\,k_m)^2$.
+
+At low moisture, water clings to clay particles and contributes less to the dielectric response; once moisture crosses the transition threshold
 
 $$
 m_{vt} = 0.02863 + 0.0030673\,C
 $$
 
-Linear refractive-index mixing switches slope at transition moisture $m_{vt}$ between bound water (`sm <= m_vt`) and free pore water (`sm > m_vt`), giving a continuous $\varepsilon(m_v)$ with a slope kink at $m_{vt}$.
+additional pore water behaves as free water with a steeper slope. Linear mixing in refractive index $(n_m, k_m)$ across these two regimes keeps $\varepsilon(m_v)$ continuous everywhere while introducing a slope kink at $m_{vt}$.
 
 ## 2. Smooth Fresnel Reflection (`model.py: fresnel`)
 
-Converts $\varepsilon$ and incidence angle $\theta$ (`radians` in `fresnel`; `degrees` in `tb_hv`) into smooth reflection amplitudes and power reflectivities $R_p^{\ast} = |r_p|^2$:
+From the complex permittivity $\varepsilon$ and local incidence angle $\theta$ (`radians` in `fresnel`; `degrees` in `tb_hv`), Fresnel's equations give the smooth-surface complex reflection amplitudes and power reflectivities $R_p^{\ast} = |r_p|^2$:
 
 $$
 s = \sqrt{\varepsilon - \sin^2\theta}, \qquad r_V = \frac{\varepsilon\cos\theta - s}{\varepsilon\cos\theta + s}, \qquad r_H = \frac{\cos\theta - s}{\cos\theta + s}
 $$
 
-## 3. Roughness & Polarization Mixing (`model.py: tb_hv`)
+## 3. Surface Roughness and Polarization Mixing (`model.py: tb_hv`)
 
-Applies H–Q roughness with $Q = 0.1771\,h$ (R-DCA default; pass `q=0.0` for SCA) and $N_H = N_V = 2$:
+Natural soil surfaces scatter energy across polarizations and lower overall reflectivity. `tb_hv()` applies the H–Q roughness parameterization with $Q = 0.1771\,h$ by default for R-DCA (pass `q=0.0` for legacy SCA behavior) and $N_H = N_V = 2$:
 
 $$
 r_{s,H} = \big[(1 - Q) R_H^{\ast} + Q R_V^{\ast}\big] \exp\!\left(-h\cos^{N_H}\theta\right)
@@ -36,33 +38,29 @@ $$
 
 ## 4. Slant-Path $\tau\text{-}\omega$ Emission (`model.py: tb_hv`)
 
-With single effective temperature $T$ (`temp`) and one-way transmissivity $\gamma = e^{-\tau}$ (where $\tau$ already includes $\sec\theta$):
+Assuming a single effective temperature $T$ (`temp`) for soil and canopy, and using slant opacity $\tau$ (which already incorporates $\sec\theta$), one-way canopy transmissivity is $\gamma = e^{-\tau}$. The observed surface brightness temperature combines attenuated soil emission, direct upward canopy emission, and downward canopy emission reflected back up by the soil:
 
 $$
 T_{B,p} = T(1 - r_{s,p})\gamma + T(1 - \omega)(1 - \gamma) + T(1 - \omega)(1 - \gamma) r_{s,p} \gamma, \quad p \in \{H, V\}
 $$
 
-The terms are attenuated soil emission, direct upward canopy emission, and soil-reflected canopy emission.
-
 ![SMAP L-band tau-omega radiative transfer geometry](img/tau_omega_geometry.jpg)
 
-## Analytical Derivatives (`derivative=True`, `jacobian=True`)
+## Analytical Sensitivities (`derivative=True`, `jacobian=True`)
 
-- `mironov(..., derivative=True)` returns `(eps, deps)` (`d(eps)/d(sm)` on the active branch).
-- `fresnel(..., derivative=True)` returns `(rv, rh, drv, drh)` (`d(r)/d(eps)`).
-- `tb_hv(..., jacobian=True)` returns `(tbh, tbv, dtbh_dsm, dtbv_dsm, dtbh_dtau, dtbv_dtau)`.
+Each forward function can compute exact analytical derivatives via the chain rule alongside the forward output, avoiding finite-difference tuning errors and cleanly handling the Mironov branch switch at $m_{vt}$. When enabled, `mironov(..., derivative=True)` returns `(eps, deps)` with $\partial\varepsilon/\partial m_v$, `fresnel(..., derivative=True)` returns `(rv, rh, drv, drh)` with $\partial r_p/\partial\varepsilon$, and `tb_hv(..., jacobian=True)` returns `(tbh, tbv, dtbh_dsm, dtbv_dsm, dtbh_dtau, dtbv_dtau)`.
 
-Keep `jacobian=False` for forward runs/EnKF; enable `jacobian=True` for inversion, EKF/variational operators, or autodiff checks.
+Leave `jacobian=False` (the default) for pure forward runs or ensemble data assimilation (EnKF); enable `jacobian=True` for inverse optimization, variational/EKF tangent-linear operators, or checking automatic differentiation ports.
 
-## Unit Conventions
+## Inputs and Units
 
-| Argument | Units / Range | Notes |
+| Parameter | Units or Range | Description |
 | --- | --- | --- |
 | `sm` | `m³/m³` | Volumetric soil moisture |
-| `tau` | nepers (slant) | Includes `sec(theta)` (use `nadir_to_slant_tau()`) |
-| `temp` | `K` | Effective soil/canopy temperature |
-| `omega` | `[0, 1)` | Single-scattering albedo |
-| `h` | `>= 0` | Surface roughness |
-| `clay_fraction` | `[0, 1]` | Fraction, **not `%`** (`ValueError` outside `[0, 1]`) |
-| `angle_deg` | degrees | `tb_hv` takes degrees; `fresnel` takes radians |
-| `q` | dimensionless | `None` -> `0.1771 * h`; `0.0` for SCA |
+| `tau` | nepers (slant) | Slant optical depth along viewing path; convert nadir VOD with `nadir_to_slant_tau()` |
+| `temp` | `K` | Single effective soil and canopy radiating temperature |
+| `omega` | `[0, 1)` | Canopy single-scattering albedo |
+| `h` | `>= 0` | Surface roughness height parameter |
+| `clay_fraction` | `[0, 1]` | Clay mass fraction, not percent; raises `ValueError` if outside `[0, 1]` |
+| `angle_deg` | degrees | Sensor incidence angle (`fresnel()` takes `theta` in radians) |
+| `q` | dimensionless | H/V polarization mixing; defaults to `0.1771 * h` (`0.0` for SCA) |
