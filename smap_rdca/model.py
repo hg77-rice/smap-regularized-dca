@@ -31,6 +31,28 @@ Q_PER_H = 0.1771          # polarization mixing per unit roughness, DCA (ATBD p.
 NR = (2, 2)               # roughness exponent N for (H, V) in exp(-h cos^N theta) (model_function.m; ATBD p.18)
 
 
+def _check_angle_deg(angle_deg):
+    """Validate that all finite incidence angles (degrees) lie in [0, 90)."""
+    ang = np.asarray(angle_deg, dtype=np.float64)
+    with np.errstate(invalid="ignore"):
+        bad = (ang < 0.0) | (ang >= 90.0)
+    if np.any(bad):
+        raise ValueError("angle_deg must be in [0, 90) degrees")
+    return ang
+
+
+def nadir_to_slant_tau(tau_nadir, angle_deg):
+    """Convert nadir vegetation optical depth ``tau_nadir`` to slant VOD ``tau_nadir / cos(theta)``."""
+    ang = _check_angle_deg(angle_deg)
+    return np.asarray(tau_nadir, dtype=np.float64) / np.cos(np.deg2rad(ang))
+
+
+def slant_to_nadir_tau(tau_slant, angle_deg):
+    """Convert slant vegetation optical depth ``tau_slant`` to nadir VOD ``tau_slant * cos(theta)``."""
+    ang = _check_angle_deg(angle_deg)
+    return np.asarray(tau_slant, dtype=np.float64) * np.cos(np.deg2rad(ang))
+
+
 def fresnel(eps, theta, derivative=False):
     """Complex Fresnel wave-amplitude reflection coefficients (rv, rh) of a smooth surface.
 
@@ -98,7 +120,7 @@ def tb_hv(sm, tau, temp, omega, h, clay_fraction, angle_deg, q=None, nr=NR, freq
         Surface roughness parameter (dimensionless; e.g., SMAP ``roughness_coefficient_dca``).
     clay_fraction : array_like
         Soil clay fraction in **[0, 1]** (NOT percent; divide HydroBlocks ``clay`` by 100.0).
-        Unlike ``retrieval.retrieve``, this forward function does not validate ``clay <= 1``.
+        Raises ``ValueError`` (via ``mironov``) if any finite value is outside ``[0, 1]``.
     angle_deg : array_like
         Sensor incidence angle in **degrees** (converted internally to radians).
     q : array_like, optional

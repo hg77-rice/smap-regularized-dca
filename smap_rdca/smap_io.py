@@ -7,7 +7,6 @@ keep their raw values (fill 65534, the _FillValue of the v006 flag fields).
 import re
 from pathlib import Path
 
-import netCDF4
 import numpy as np
 
 INT_FILL = 65534          # _FillValue of retrieval_qual_flag_*, surface_flag (checked in v006 files)
@@ -33,8 +32,13 @@ def file_date(path):
     return m.group(1) if m else ""
 
 
-def read_pass(path, pass_, fields):
+def read_pass(path, pass_, fields=RDCA_FIELDS + EXTRA_FIELDS):
     """Read 2-D fields of one pass ('AM' or 'PM'). Floats: -9999 -> NaN. Ints: raw (int64)."""
+    try:
+        import netCDF4
+    except ImportError as exc:
+        raise ImportError("netCDF4 is required to read SMAP files; install with: pip install 'smap-rdca[io]'") from exc
+
     group, suffix = GROUPS[pass_]
     out = {}
     with netCDF4.Dataset(path) as ds:

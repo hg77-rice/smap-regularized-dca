@@ -1,89 +1,53 @@
-# SMAP R-DCA forward model and retrieval in Python
+# smap-rdca
 
-A Python port of the SMAP regularized dual-channel algorithm (R-DCA). It has a $\tau\text{-}\omega$ forward model for H and V
-brightness temperature (Mironov dielectric, Fresnel reflectivity with roughness) and a vectorized
-Levenberg-Marquardt retrieval of soil moisture and slant vegetation optical depth (VOD) from the two channels.
+Vectorized Python implementation of the SMAP Regularized Dual-Channel Algorithm (R-DCA) $\tau\text{–}\omega$ forward model and Levenberg–Marquardt retrieval for soil moisture and slant vegetation optical depth (VOD).
 
-Reference: J. Chaubell et al., "Regularized Dual-Channel Algorithm for the Retrieval of Soil Moisture and Vegetation
-Optical Depth From SMAP Measurements," *IEEE J. Sel. Topics Appl. Earth Observ. Remote Sens.*, vol. 15,
-pp. 102-114, 2022.
+![SMAP L-band tau-omega radiative transfer geometry](docs/img/tau_omega_geometry.jpg)
 
-## Folder structure
+## Installation
 
-```
-smap_rdca/
-  __init__.py     public functions and constants
-  dielectric.py   Mironov soil permittivity (port of soil_fun_mironov.m), with d(eps)/d(sm)
-  model.py        tau-omega H/V brightness temperature (port of model_function.m, reflcoeff.m), with Jacobian
-  retrieval.py    retrieve: vectorized R-DCA retrieval; retrieve_scipy: slow one-value reference solver
-  smap_io.py      read SMAP L3 enhanced (SPL3SMP_E) files, sample cells, porosity from bulk density
-_matlab/          the developers' MATLAB reference code and the Chaubell et al. (2022) paper
+```bash
+pip install -e .                                # core (NumPy only)
+pip install -e ".[io]"                          # with optional SMAP netCDF4 reader
+pip install --no-build-isolation --no-deps -e . # offline HPC / existing conda env
 ```
 
-## Forward model
-
-Port of the developers' MATLAB code in `_matlab/`.
-
-- $\tau\text{-}\omega$ model with one temperature $T$ for soil and canopy (SMAP `surface_temperature`).
-- $\tau$ is the slant opacity, as in the SMAP `vegetation_opacity` fields: $\gamma = e^{-\tau}$, with no $\sec\theta$ factor.
-- Soil roughness: $Q = 0.1771\,h$ and $N = 2$ for H and V.
-- Mironov dielectric at 1.41 GHz. Clay is a fraction (0-1), as in the SMAP `clay_fraction` field.
-
-## Retrieval
-
-No MATLAB retrieval code was available. The cost function and prior follow Chaubell et al. (2022) and the SMAP
-L2/L3 passive ATBD (Rev. G).
-
-The cost, minimized over soil moisture $m_v$ and $\tau$, is
-
-$$
-F = \left(T_{Bv}^{\mathrm{sim}} - T_{Bv}^{\mathrm{obs}}\right)^2 + \left(T_{Bh}^{\mathrm{sim}} - T_{Bh}^{\mathrm{obs}}\right)^2 + \lambda^2 \left(\tau - \tau^{*}\right)^2
-$$
-
-with $\lambda = 20$ and $\tau^{*}$ = `vegetation_opacity_scav`.
-
-- Bounds: $0.02 \le m_v \le \phi$ and $0 \le \tau \le 5$, with porosity $\phi = 1 - \rho_b / 2.65$ ($\rho_b$ = SMAP
-  `bulk_density`, g cm⁻³). The $m_v$ bounds are taken from the SMAP product (0.02 is its `valid_min`; its DCA soil
-  moisture never exceeds $\phi$), not from the papers.
-- Solver: Levenberg-Marquardt with an active set for the bounds, started from a scan over $m_v$ at $\tau = \tau^{*}$.
-  The reference documents do not give SMAP's solver, start point or upper $\tau$ bound; these are choices made here.
-
-The output flag bits (bounds hit, not converged, invalid input) are documented in `retrieval.py`.
-
-## Usage
+## Quick Usage
 
 ```python
 from smap_rdca import tb_hv, retrieve
 
-# Forward model: soil moisture (m3/m3) and slant tau -> TBh, TBv (K)
+# Forward: soil moisture (m3/m3) + slant tau (nepers) -> TBh, TBv (K)
 tbh, tbv = tb_hv(sm=0.25, tau=0.12, temp=295.0, omega=0.05, h=0.13,
                  clay_fraction=0.2, angle_deg=40.0)
-print(tbh, tbv)
 
-# Retrieval: inputs of any shape are broadcast together
-out = retrieve(tbh=[220.0, 250.0], tbv=[245.0, 265.0], temp=295.0, omega=0.05, h=0.13,
-               clay_fraction=0.2, angle_deg=40.0, tau_star=0.1)
+# Inverse: arbitrary array shapes are broadcast together
+out = retrieve(tbh=[220.0, 250.0], tbv=[245.0, 265.0], temp=295.0, omega=0.05,
+               h=0.13, clay_fraction=0.2, angle_deg=40.0, tau_star=0.1)
 print(out["sm"], out["tau"], out["flag"])
 ```
 
-`retrieve` returns a dict with `sm`, `tau`, `cost`, `tbh_fit`, `tbv_fit`, `flag` and `n_iter`. Its default upper
-SM bound is `sm_max=0.5`; SMAP uses porosity, so to match SMAP pass `sm_max=smap_io.porosity(bulk_density)`.
+Both `tb_hv` and `retrieve` are resolution-agnostic and accept arbitrary arrays (e.g., 30-m or 9-km) or scalars; `retrieve` returns a `dict` (`sm`, `tau`, `cost`, `tbh_fit`, `tbv_fit`, `flag`, `n_iter`).
 
-## Warning:
-dielectic.py: It converts clay_fraction (0–1) into percent C = clay_fraction * 100. (Pitfall: if accidentally we pass HydroBlocks clay already in %, like 20, C becomes 2000%.)
+## Documentation
 
-## Related references
+- [Forward Model (`docs/forward.md`)](docs/forward.md) — Mironov permittivity, Fresnel + H–Q roughness, slant $\tau\text{–}\omega$ emission, and Jacobian
+- [Inverse Retrieval (`docs/inverse.md`)](docs/inverse.md) — R-DCA objective, active-set Levenberg–Marquardt, kink check, and flags
+- [Custom Inputs & API Reference (`docs/custom_data_and_api.md`)](docs/custom_data_and_api.md) — passing custom 30-m/HRU arrays, unit conversions, and API table
 
-- O'Neill, P., et al. (2021). SMAP Algorithm Theoretical Basis Document: Level 2 & 3 Soil Moisture (Passive) Data
-  Products, Revision G. JPL D-66480.
-- Piepmeier, J., et al. (2021). SMAP Algorithm Theoretical Basis Document: L1B Radiometer Data Product (L1B_TB), Rev. D.
-- Vergopolan, N., et al. (2020). Combining hyper-resolution land surface modeling with SMAP brightness temperatures to
-  obtain 30-m soil moisture estimates. *Remote Sensing of Environment*, 242, 111740.
-  https://doi.org/10.1016/j.rse.2020.111740
-- Vergopolan, N., et al. (2021). SMAP-HydroBlocks, a 30-m satellite-based soil moisture dataset for the conterminous
-  US. *Scientific Data*, 8, 264. https://doi.org/10.1038/s41597-021-01050-2
-- Vergopolan, N., et al. (2022). High-resolution soil moisture data reveal complex multi-scale spatial variability
-  across the United States. *Geophysical Research Letters*, 49, e2022GL098586. https://doi.org/10.1029/2022GL098586
+## Package Layout
 
-> **Disclaimer:** this code may contain inaccuracies and has not been fully tested. Check the results before relying
-> on them.
+- `smap_rdca/__init__.py` — public API, version, and flag constants
+- `smap_rdca/dielectric.py` — Mironov (2009) soil permittivity and `d(eps)/d(sm)`
+- `smap_rdca/model.py` — Fresnel reflectivity, H–Q roughness, $\tau\text{–}\omega$ emission, Jacobian, and `tau` helpers
+- `smap_rdca/retrieval.py` — vectorized R-DCA solver (`retrieve`) and SciPy reference (`retrieve_scipy`)
+- `smap_rdca/smap_io.py` — optional SMAP L3 (`SPL3SMP_E`) reader and `porosity()`
+- `examples/validate_smap_l3.py` — CLI validation against any SMAP `SPL3SMP_E` HDF5 file
+
+Run tests: `python tests/test_smap_real.py` (real SMAP v6 fixture, NumPy only) and `python tests/test_retrieval_independent.py` (independent solver checks).
+
+## References
+
+- Chaubell, J., et al. (2022). *IEEE J. Sel. Topics Appl. Earth Observ. Remote Sens.*, 15, 102–114.
+- O'Neill, P., et al. (2021). *SMAP L2 & L3 Soil Moisture (Passive) ATBD*, Rev. G, JPL D-66480.
+- Mironov, V. L., et al. (2009). *IEEE Trans. Geosci. Remote Sens.*, 47(7), 2059–2070.

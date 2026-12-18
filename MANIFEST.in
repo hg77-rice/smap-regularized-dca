@@ -1,0 +1,5 @@
+include readme.md LICENSE pyproject.toml
+recursive-include smap_rdca *.py
+recursive-include tests *.py
+prune _matlab
+prune _misc

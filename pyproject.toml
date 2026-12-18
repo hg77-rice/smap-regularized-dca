@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smap-rdca"
+version = "0.1.0"
+description = "Vectorized SMAP Regularized Dual-Channel Algorithm (R-DCA) tau-omega forward model and soil moisture/VOD retrieval."
+readme = "readme.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "hg77-rice" }]
+dependencies = ["numpy>=1.22"]
+
+[project.optional-dependencies]
+io = ["netCDF4>=1.6"]
+scipy = ["scipy>=1.9"]
+dev = ["pytest>=7", "scipy>=1.9", "netCDF4>=1.6"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["smap_rdca*"]

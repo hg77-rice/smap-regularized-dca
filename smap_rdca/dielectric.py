@@ -81,7 +81,7 @@ def mironov(sm, clay_fraction, freq_ghz=FREQ_GHZ, derivative=False):
         Volumetric soil moisture (m3/m3).
     clay_fraction : array_like
         Soil clay fraction in **[0, 1]** (as in SMAP ``clay_fraction``; NOT percent).
-        Unlike ``retrieval.retrieve``, this function does not validate ``clay <= 1``.
+        Raises ``ValueError`` if any finite value is outside ``[0, 1]``.
     freq_ghz : float, optional
         Microwave frequency in GHz; default ``1.41`` (SMAP L-band).
     derivative : bool, optional
@@ -113,6 +113,10 @@ def mironov(sm, clay_fraction, freq_ghz=FREQ_GHZ, derivative=False):
     """
     sm, clay_fraction = np.broadcast_arrays(np.asarray(sm, dtype=np.float64),
                                             np.asarray(clay_fraction, dtype=np.float64))
+    with np.errstate(invalid="ignore"):
+        bad_clay = (clay_fraction < 0.0) | (clay_fraction > 1.0)
+    if np.any(bad_clay):
+        raise ValueError("clay_fraction must be in [0, 1] (not percent; divide by 100.0)")
     C = clay_fraction * 100.0                                    # C is clay content in percent (0-100)
     w = 2.0 * np.pi * freq_ghz * 1e9                             # w is angular frequency in rad/s
 
