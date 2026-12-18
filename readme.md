@@ -1,6 +1,6 @@
 # smap-rdca
 
-Vectorized Python implementation of the SMAP Regularized Dual-Channel Algorithm (R-DCA) $\tau\text{–}\omega$ forward model and Levenberg–Marquardt retrieval for soil moisture and slant vegetation optical depth (VOD).
+Vectorized Python implementation of the SMAP Regularized Dual-Channel Algorithm (R-DCA) $\tau\text{-}\omega$ forward model and Levenberg–Marquardt retrieval for soil moisture and slant vegetation optical depth (VOD).
 
 ![SMAP L-band tau-omega radiative transfer geometry](docs/img/tau_omega_geometry.jpg)
 
@@ -31,7 +31,7 @@ Both `tb_hv` and `retrieve` are resolution-agnostic and accept arbitrary arrays 
 
 ## Documentation
 
-- [Forward Model (`docs/forward.md`)](docs/forward.md) — Mironov permittivity, Fresnel + H–Q roughness, slant $\tau\text{–}\omega$ emission, and Jacobian
+- [Forward Model (`docs/forward.md`)](docs/forward.md) — Mironov permittivity, Fresnel + H–Q roughness, slant $\tau\text{-}\omega$ emission, and Jacobian
 - [Inverse Retrieval (`docs/inverse.md`)](docs/inverse.md) — R-DCA objective, active-set Levenberg–Marquardt, kink check, and flags
 - [Custom Inputs & API Reference (`docs/custom_data_and_api.md`)](docs/custom_data_and_api.md) — passing custom 30-m/HRU arrays, unit conversions, and API table
 
@@ -39,7 +39,7 @@ Both `tb_hv` and `retrieve` are resolution-agnostic and accept arbitrary arrays 
 
 - `smap_rdca/__init__.py` — public API, version, and flag constants
 - `smap_rdca/dielectric.py` — Mironov (2009) soil permittivity and `d(eps)/d(sm)`
-- `smap_rdca/model.py` — Fresnel reflectivity, H–Q roughness, $\tau\text{–}\omega$ emission, Jacobian, and `tau` helpers
+- `smap_rdca/model.py` — Fresnel reflectivity, H–Q roughness, $\tau\text{-}\omega$ emission, Jacobian, and `tau` helpers
 - `smap_rdca/retrieval.py` — vectorized R-DCA solver (`retrieve`) and SciPy reference (`retrieve_scipy`)
 - `smap_rdca/smap_io.py` — optional SMAP L3 (`SPL3SMP_E`) reader and `porosity()`
 - `examples/validate_smap_l3.py` — CLI validation against any SMAP `SPL3SMP_E` HDF5 file
